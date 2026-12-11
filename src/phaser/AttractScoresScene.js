@@ -53,11 +53,8 @@ export class PhaserAttractScoresScene extends Phaser.Scene {
         ];
         var daily = getDailyHighScore();
         if (daily > 0) rows.push({ label: getDailyBestLabel(), value: daily, color: "#9be37f" });
-        rows.push({
-            label: "YOUR BEST",
-            value: normalizeScore(gameState.localHighScore),
-            color: "#8fd3ff",
-        });
+        // (No "your best" row: the local record is merged with the world
+        // best on sync, so it would only repeat the line above.)
 
         var y = 200;
         var panel = this.add.rectangle(GCX, y - 8 + rows.length * 23, GW - 24, rows.length * 46 + 8, 0x000000, 0.6);

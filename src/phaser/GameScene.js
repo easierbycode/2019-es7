@@ -478,7 +478,9 @@ export class PhaserGameScene extends Phaser.Scene {
         // voice before the normal stage title sequence
         var preDelay = 0;
         var preOverlay = null;
-        if (stageId === lastStageId(this.recipe) && stageId > 0) {
+        // (not in the attract demo: three seconds of black with the sound
+        // off reads as a hang)
+        if (stageId === lastStageId(this.recipe) && stageId > 0 && !this.demoMode) {
             preOverlay = this.add.rectangle(GCX, GCY, GW, GH, 0x000000);
             preOverlay.setDepth(202);
             preOverlay.setAlpha(1);
