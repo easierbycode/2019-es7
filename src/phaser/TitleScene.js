@@ -12,6 +12,7 @@ import {
 import { dezaStaffCredits, StaffRollPanel } from "./StaffRollPanel.js";
 import { pollGamepads } from "./GamepadInput.js";
 import { startDezaemonBgm, stopDezaemonBgm } from "./dezaemon-runtime.js";
+import { ATTRACT_RETURN_GUARD_MS, createIdleWatch, startDemo, stepIdleWatch } from "./AttractMode.js";
 
 // How long each leaderboard holds the one score slot before the other takes a
 // turn. Long enough to read, short enough that a player waiting on the title
@@ -46,9 +47,14 @@ export class PhaserTitleScene extends Phaser.Scene {
         }
     }
 
-    create() {
+    create(data) {
         this.transitioning = false;
         this.staffRollPanel = null;
+        // Back from the attract loop (AttractMode.js): the tap that ended the
+        // loop must not also start a game, and the title call isn't repeated
+        // every time the loop comes round.
+        this.fromAttract = !!(data && data.fromAttract);
+        this.startGuardMs = this.fromAttract ? ATTRACT_RETURN_GUARD_MS : 0;
 
         // A Dezaemon import ships its own DRAWN title screen (TITLE 1/2
         // compositions and a credit strip, extracted into the atlas by the
@@ -310,6 +316,27 @@ export class PhaserTitleScene extends Phaser.Scene {
             this.enterKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
             this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
         } catch (e) {}
+
+        // Left alone, the title runs the arcade attract loop.
+        this.idleWatch = createIdleWatch(this);
+    }
+
+    // Idle long enough: fade out and hand the stick to the demo pilot.
+    startAttract() {
+        if (this.transitioning) return;
+        this.transitioning = true;
+        var self = this;
+        this.cameras.main.fade(600, 0, 0, 0, false, function (cam, progress) {
+            if (progress < 1) return;
+            stopDezaemonBgm(self);
+            if (!startDemo(self)) {
+                // nothing to demo (no level loaded): stay on the title
+                self.transitioning = false;
+                self.cameras.main.resetFX();
+                self.cameras.main.fadeIn(300, 0, 0, 0);
+                if (self.idleWatch) self.idleWatch.reset();
+            }
+        });
     }
 
     startIntroAnimation() {
@@ -360,7 +387,7 @@ export class PhaserTitleScene extends Phaser.Scene {
 
         this.time.delayedCall(1500, function () {
             // the stock title call is PsyOps.ai's own voice — not an import's
-            if (!self.dezaTitle) self.playVoice("voice_titlecall");
+            if (!self.dezaTitle && !self.fromAttract) self.playVoice("voice_titlecall");
         });
 
         this.tweens.add({
@@ -525,6 +552,10 @@ export class PhaserTitleScene extends Phaser.Scene {
             return;
         }
 
+        if (this.startGuardMs > 0) {
+            return;
+        }
+
         if (this.staffRollPanel && this.staffRollPanel.active) {
             return;
         }
@@ -611,8 +642,18 @@ export class PhaserTitleScene extends Phaser.Scene {
             this.scoreSyncLabel.setColor("#" + syncTint.toString(16).padStart(6, "0"));
         }
 
+        if (this.startGuardMs > 0) this.startGuardMs -= delta;
+
         // Keyboard + gamepad start
         var gp = pollGamepads();
+        if (gp.sp || gp.enter || gp.editor || gp.left || gp.right || gp.up || gp.down || gp.spDown || gp.enterDown) {
+            if (this.idleWatch) this.idleWatch.reset();
+        }
+        var busy = this.transitioning || !!(this.staffRollPanel && this.staffRollPanel.active);
+        if (stepIdleWatch(this.idleWatch, delta, busy)) {
+            this.startAttract();
+            return;
+        }
         if (!this.transitioning) {
             if (gp.editor) {
                 this.launchLevelEditor();

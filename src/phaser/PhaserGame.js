@@ -10,6 +10,7 @@ import { PhaserGameScene } from "./GameScene.js";
 import { PhaserContinueScene } from "./ContinueScene.js";
 import { PhaserEndingScene } from "./EndingScene.js";
 import { PhaserForgeScene } from "./ForgeScene.js";
+import { PhaserAttractScoresScene } from "./AttractScoresScene.js";
 
 export function createPhaserGame() {
     syncRuntimeFlagsFromLocation();
@@ -51,7 +52,8 @@ export function createPhaserGame() {
             PhaserGameScene,
             PhaserContinueScene,
             PhaserEndingScene,
-            PhaserForgeScene
+            PhaserForgeScene,
+            PhaserAttractScoresScene
         ]
     };
 

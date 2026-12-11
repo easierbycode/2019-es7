@@ -28,7 +28,7 @@ module.exports = defineConfig({
             // failed: a `?sav=` import measured at 0.8s-9.3s idle would blow
             // the 30s test timeout under contention.
             name: "editor",
-            testIgnore: /editor-play-smoke|sav-import-play/,
+            testIgnore: /editor-play-smoke|sav-import-play|attract-mode-play/,
             timeout: 90_000,
             expect: { timeout: 20_000 },
             use: { browserName: "chromium" },
@@ -38,7 +38,7 @@ module.exports = defineConfig({
             // asset load) — isolated so their retries never slow the editor
             // specs.
             name: "game-smoke",
-            testMatch: /editor-play-smoke|sav-import-play/,
+            testMatch: /editor-play-smoke|sav-import-play|attract-mode-play/,
             timeout: 240_000,
             expect: { timeout: 20_000 },
             workers: 1,

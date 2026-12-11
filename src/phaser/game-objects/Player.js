@@ -164,6 +164,7 @@ export function handleKeyboardInput(scene) {
  */
 export function playerDamage(scene, amount) {
     if (gameState.godFlg) return; // editor GOD MODE launch (?god=1)
+    if (scene.demoMode) return; // attract-mode demo pilot can't be hurt
     if (scene.barrierActive) return;
     if (scene.damageAnimationFlg) return;
 
@@ -241,6 +242,7 @@ export function playerDamage(scene, amount) {
  */
 export function playerDie(scene) {
     if (scene.playerDead) return;
+    if (scene.demoMode) return;
     scene.playerDead = true;
     scene.gameStarted = false;
 

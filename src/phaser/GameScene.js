@@ -6,6 +6,7 @@ import { gameState, saveHighScore } from "../gameState.js";
 import { PLAYER_STATES } from "../enums/player-boss-states.js";
 import { triggerHaptic } from "../haptics.js";
 import { assetStageId, lastStageId } from "./stages.js";
+import { finishDemo, pollAttractExit, setupDemo, updateDemoPilot } from "./AttractMode.js";
 import { buildStageBackground, SCROLL_PX_PER_FRAME, SATURN_TICKS_PER_FRAME, startDezaemonBgm, stopDezaemonBgm, playDezaemonSfx, updateDezaBoss } from "./dezaemon-runtime.js";
 
 // Stock sound keys that an imported save's SFX bank replaces.
@@ -140,6 +141,10 @@ export class PhaserGameScene extends Phaser.Scene {
             }, 50);
             return;
         }
+
+        // Attract-mode demo: the computer flies this run (see AttractMode.js).
+        this.demoMode = !!gameState.demoMode;
+        this._attractLeaving = false;
 
         this.frameCnt = 0;
         this.waveCount = 0;
@@ -336,6 +341,8 @@ export class PhaserGameScene extends Phaser.Scene {
         this.time.delayedCall(2600, function () {
             self.playSound("g_stage_voice_" + String(assetStage), 0.7);
         });
+
+        if (this.demoMode) setupDemo(this);
     }
 
     // =================================================================
@@ -559,6 +566,17 @@ export class PhaserGameScene extends Phaser.Scene {
     stageClear() {
         if (this.stageCleared) return;
         this.stageCleared = true;
+        if (this.demoMode) {
+            // A demo never moves the story on: show the clear, then the
+            // attract loop's hi score page.
+            this.gameStarted = false;
+            var clearDemo = this.add.sprite(GCX, GCY - 44, "game_ui", "stageclear.gif");
+            clearDemo.setOrigin(0.5);
+            clearDemo.setDepth(201);
+            var selfDemo = this;
+            this.time.delayedCall(2000, function () { finishDemo(selfDemo); });
+            return;
+        }
         stopDezaemonBgm(this);
         this.gameStarted = false;
 
@@ -636,6 +654,11 @@ export class PhaserGameScene extends Phaser.Scene {
     }
 
     timeoverComplete() {
+        if (this.demoMode) {
+            this.gameStarted = false;
+            finishDemo(this);
+            return;
+        }
         gameState.bgmContinuityActive = false;
         gameState.currentBgmKey = null;
         gameState.score = this.scoreCount;
@@ -1007,6 +1030,7 @@ export class PhaserGameScene extends Phaser.Scene {
     // Fixed-timestep game loop
     // =================================================================
     update(time, delta) {
+        if (this.demoMode) pollAttractExit(this);
         var STEP = 8.333333;
         this._accumulator = (this._accumulator || 0) + Math.min(delta, 66.67);
         while (this._accumulator >= STEP) {
@@ -1044,7 +1068,11 @@ export class PhaserGameScene extends Phaser.Scene {
         if (!this.gameStarted) return;
         if (this.playerDead || this.stageCleared) return;
 
-        handleKeyboardInput(this);
+        if (this.demoMode) {
+            updateDemoPilot(this);
+        } else {
+            handleKeyboardInput(this);
+        }
         this.playerSprite.x += 0.09 * (this.playerUnitX - this.playerSprite.x);
 
         // Sync player shadow position and frame
