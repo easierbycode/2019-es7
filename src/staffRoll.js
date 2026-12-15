@@ -21,7 +21,10 @@ export var STAFF_ROLL = [
 // A credit can carry a link (https only), as the 2019 roll's names did: the
 // stock link button sits under that name and opens it. The same links as
 // shmupX's SHMUPX_STAFF people.
-export var STAFF_LINKS = { JERREN: "https://linktr.ee/kerndeuce" };
+export var STAFF_LINKS = {
+    MYDIFFERENTBEATS: "https://www.instagram.com/edwin_robinson_ii/",
+    JERREN: "https://linktr.ee/kerndeuce",
+};
 export var STAFF_LINK_FRAME = "staffrollLinkBtn.gif";
 export var STAFF_LINK_SCALE = 0.6;
 // The button's top, measured from the role line (the names end at 22).
