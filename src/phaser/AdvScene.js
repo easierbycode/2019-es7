@@ -119,6 +119,51 @@ function decideEnding(recipe) {
     return false;
 }
 
+// The stock story's ending picture (advBgDone) is G. A story that names a
+// portrait of its own hero (storyData.portrait: { url, frameWidth,
+// frameHeight, frame }, https) shows that instead wherever a part would show
+// G: the sheet is read in place and its cell drawn large on blue rays. foo's
+// is the female Cyber-Liberty from easierbycode.com, the sheet its ship flies.
+var STORY_PORTRAIT_KEY = "advPortrait";
+function storyPortraitOf(storyData) {
+    var p = storyData && storyData.portrait;
+    return p && typeof p.url === "string" && /^https:\/\//.test(p.url) ? p : null;
+}
+function drawStoryPortrait(img, portrait, w, h) {
+    var canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    var ctx = canvas.getContext("2d");
+    var cx = w / 2, cy = h * 0.62;
+    ctx.fillStyle = "#1565c0";
+    ctx.fillRect(0, 0, w, h);
+    var rays = 28, reach = Math.max(w, h) * 1.5;
+    for (var r = 0; r < rays; r += 2) {
+        var a0 = (r / rays) * Math.PI * 2, a1 = ((r + 1) / rays) * Math.PI * 2;
+        ctx.fillStyle = "#4fc3f7";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(a0) * reach, cy + Math.sin(a0) * reach);
+        ctx.lineTo(cx + Math.cos(a1) * reach, cy + Math.sin(a1) * reach);
+        ctx.closePath();
+        ctx.fill();
+    }
+    var glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, h * 0.55);
+    glow.addColorStop(0, "rgba(255,255,255,0.95)");
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+    var fw = portrait.frameWidth > 0 ? portrait.frameWidth : img.height;
+    var fh = portrait.frameHeight > 0 ? portrait.frameHeight : img.height;
+    var cols = Math.max(1, Math.floor(img.width / fw));
+    var cell = portrait.frame > 0 ? Math.floor(portrait.frame) : 0;
+    var sx = (cell % cols) * fw, sy = Math.floor(cell / cols) * fh;
+    var scale = Math.max(1, Math.floor(Math.min(w / fw, (h - 8) / fh)));
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, sx, sy, fw, fh, Math.round((w - fw * scale) / 2), h - fh * scale, fw * scale, fh * scale);
+    return canvas;
+}
+
 export class PhaserAdvScene extends Phaser.Scene {
     constructor() {
         super({ key: "PhaserAdvScene" });
@@ -177,6 +222,7 @@ export class PhaserAdvScene extends Phaser.Scene {
         this.bgSprite = this.add.sprite(0, 0, "game_ui", bgKey);
         this.bgSprite.setOrigin(0, 0);
         this._applyCustomImage(this.stageKey, this.partNum);
+        if (!this.customImages[this.stageKey + "_part" + this.partNum]) this._applyPortrait(bgKey);
 
         this.txtBg = this.add.graphics();
         this.txtBg.lineStyle(2, 0xffffff, 1);
@@ -184,19 +230,26 @@ export class PhaserAdvScene extends Phaser.Scene {
         this.txtBg.fillRoundedRect(8, GAME_DIMENSIONS.CENTER_Y + 7, GAME_DIMENSIONS.WIDTH - 16, 180, 6);
         this.txtBg.strokeRoundedRect(8, GAME_DIMENSIONS.CENTER_Y + 7, GAME_DIMENSIONS.WIDTH - 16, 180, 6);
 
+        // The plate names the story's own speaker (storyData.speaker) when it
+        // has one, set on the plate's middle and widening it to fit.
+        var ownSpeaker = this.scenario && typeof this.scenario.speaker === "string" ? this.scenario.speaker.trim() : "";
         var nameBg = this.add.graphics();
-        nameBg.lineStyle(2, 0xffffff, 1);
-        nameBg.fillStyle(0x000000, 1);
-        nameBg.fillRoundedRect(16, GAME_DIMENSIONS.CENTER_Y - 5, 80, 24, 6);
-        nameBg.strokeRoundedRect(16, GAME_DIMENSIONS.CENTER_Y - 5, 80, 24, 6);
-
-        this.nameTxt = addPixiPositionedText(this, 50, GAME_DIMENSIONS.CENTER_Y - 4, "A.I.", {
+        this.nameTxt = addPixiPositionedText(this, 50, GAME_DIMENSIONS.CENTER_Y - 4, ownSpeaker || "A.I.", {
             fontFamily: "sans-serif",
             fontSize: "16px",
             fontStyle: "bold",
             color: "#ffffff",
             padding: { x: 10, y: 10 },
         });
+        var nameW = 80;
+        if (ownSpeaker) {
+            nameW = Math.max(80, Math.ceil(this.nameTxt.width - 20) + 24);
+            this.nameTxt.setX(Math.round(16 + nameW / 2 - this.nameTxt.width / 2));
+        }
+        nameBg.lineStyle(2, 0xffffff, 1);
+        nameBg.fillStyle(0x000000, 1);
+        nameBg.fillRoundedRect(16, GAME_DIMENSIONS.CENTER_Y - 5, nameW, 24, 6);
+        nameBg.strokeRoundedRect(16, GAME_DIMENSIONS.CENTER_Y - 5, nameW, 24, 6);
 
         this.txt = addPixiPositionedText(this, 15, GAME_DIMENSIONS.CENTER_Y + 30, "", {
             fontFamily: "sans-serif",
@@ -296,18 +349,56 @@ export class PhaserAdvScene extends Phaser.Scene {
         if (!dataURL) return;
         var texKey = "advCustom_" + customKey;
         var self = this;
+        this._advWant = texKey;
         if (this.textures.exists(texKey)) {
             this.bgSprite.setTexture(texKey);
         } else {
             var img = new Image();
             img.onload = function () {
                 self.textures.addImage(texKey, img);
-                if (self.bgSprite && self.bgSprite.active) {
+                if (self.bgSprite && self.bgSprite.active && self._advWant === texKey) {
                     self.bgSprite.setTexture(texKey);
                 }
             };
             img.src = dataURL;
         }
+    }
+
+    // In place of G's picture (advBgDone), the story's own portrait
+    // (storyPortraitOf), drawn once and kept. G stays hidden while it loads.
+    _applyPortrait(bgKey) {
+        var portrait = storyPortraitOf(this.scenario);
+        if (bgKey !== "advBgDone.gif" || !portrait) return;
+        var self = this;
+        this._advWant = STORY_PORTRAIT_KEY;
+        var show = function () {
+            if (!self.bgSprite || !self.bgSprite.active || self._advWant !== STORY_PORTRAIT_KEY) return;
+            if (self.textures.exists(STORY_PORTRAIT_KEY)) self.bgSprite.setTexture(STORY_PORTRAIT_KEY);
+            self.bgSprite.setVisible(true);
+        };
+        if (this.textures.exists(STORY_PORTRAIT_KEY)) {
+            show();
+            return;
+        }
+        this.bgSprite.setVisible(false);
+        var img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = function () {
+            try {
+                var frame = self.textures.getFrame("game_ui", bgKey);
+                var w = frame ? frame.realWidth : GAME_DIMENSIONS.WIDTH;
+                var h = frame ? frame.realHeight : 220;
+                if (!self.textures.exists(STORY_PORTRAIT_KEY)) self.textures.addCanvas(STORY_PORTRAIT_KEY, drawStoryPortrait(img, portrait, w, h));
+            } catch (e) {
+                console.warn("Story portrait failed, showing the stock picture:", e);
+            }
+            show();
+        };
+        img.onerror = function () {
+            console.warn("Story portrait failed to load, showing the stock picture: " + portrait.url);
+            if (self.bgSprite && self.bgSprite.active && self._advWant === STORY_PORTRAIT_KEY) self.bgSprite.setVisible(true);
+        };
+        img.src = portrait.url;
     }
 
     onNextPress() {
@@ -327,13 +418,16 @@ export class PhaserAdvScene extends Phaser.Scene {
                 this._applyCustomImage(this.stageKey, this.partNum);
             } else {
                 var bgKey = "advBg" + this.scenario[this.stageKey].part[this.partNum].background + ".gif";
+                this._advWant = null;
                 if (this.textures.getFrame("game_ui", bgKey)) {
                     this.bgSprite.setTexture("game_ui", bgKey);
                 }
+                this.bgSprite.setVisible(true);
+                this._applyPortrait(bgKey);
             }
 
             var bgKeyForSound = "advBg" + this.scenario[this.stageKey].part[this.partNum].background + ".gif";
-            if (bgKeyForSound === "advBgDone.gif") {
+            if (bgKeyForSound === "advBgDone.gif" && !storyPortraitOf(this.scenario)) {
                 this.playSound("g_adbenture_voice0", 0.5);
             }
         } else {

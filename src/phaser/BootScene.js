@@ -294,6 +294,45 @@ function mergeAtlasIntoGameAsset(scene, image, frames) {
     return true;
 }
 
+// A ship drawn on a sheet that lives elsewhere (playerData.sheet: { url,
+// frameWidth, frameHeight }) is read from there in place rather than copied
+// into the level's atlas: its cells, left to right and top to bottom, are laid
+// over the names in playerData.texture. foo flies Daniel's female Cyber-Liberty
+// this way, from easierbycode.com/assets/spritesheets/cyber-liberty.png. A
+// sheet that does not load leaves the atlas's own frames of those names.
+// Calls done() either way.
+function mergePlayerSheet(scene, playerData, done) {
+    var sheet = playerData && playerData.sheet;
+    var names = playerData && Array.isArray(playerData.texture) ? playerData.texture : [];
+    if (!sheet || typeof sheet.url !== "string" || !/^https:\/\//.test(sheet.url) || !names.length) {
+        done();
+        return;
+    }
+    var img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = function () {
+        try {
+            var fw = sheet.frameWidth > 0 ? sheet.frameWidth : img.height;
+            var fh = sheet.frameHeight > 0 ? sheet.frameHeight : img.height;
+            var cols = Math.max(1, Math.floor(img.width / fw));
+            var rows = Math.max(1, Math.floor(img.height / fh));
+            var frames = {};
+            for (var i = 0; i < names.length && i < cols * rows; i++) {
+                frames[names[i]] = { frame: { x: (i % cols) * fw, y: Math.floor(i / cols) * fh, w: fw, h: fh } };
+            }
+            mergeAtlasIntoGameAsset(scene, img, frames);
+        } catch (sheetErr) {
+            console.warn("Failed to merge player sheet:", sheetErr);
+        }
+        done();
+    };
+    img.onerror = function () {
+        console.warn("Player sheet failed to load, using the atlas's ship: " + sheet.url);
+        done();
+    };
+    img.src = sheet.url;
+}
+
 // One stage out of a cloud level's `stages` map, in the shape GameScene and
 // dezaemon-runtime read: the wave grid, the per-wave scroll rows that keep an
 // imported stage's pacing (only meaningful with one entry per wave), and the
@@ -823,6 +862,10 @@ export class BootScene extends Phaser.Scene {
                 });
             }
 
+            // A ship on a sheet of its own is laid over the merged atlas last.
+            var afterAtlas = function () {
+                mergePlayerSheet(self, data.playerData, finishLevelLoad);
+            };
             // If Firebase level includes atlas image + frames, merge with local atlas
             // into a single combined texture so both local (player/UI) and Firebase (enemy) frames work
             if (data.atlasImageDataURL && data.atlasFrames) {
@@ -833,15 +876,15 @@ export class BootScene extends Phaser.Scene {
                     } catch (atlasErr) {
                         console.warn("Failed to merge Firebase atlas:", atlasErr);
                     }
-                    finishLevelLoad();
+                    afterAtlas();
                 };
                 fbImg.onerror = function () {
                     console.warn("Firebase atlas image failed to load, using local");
-                    finishLevelLoad();
+                    afterAtlas();
                 };
                 fbImg.src = data.atlasImageDataURL;
             } else {
-                finishLevelLoad();
+                afterAtlas();
             }
         }).catch(function (err) {
             console.warn("Firebase level load failed for '" + levelName + "':", err);
