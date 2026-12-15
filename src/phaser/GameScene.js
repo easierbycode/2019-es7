@@ -98,6 +98,39 @@ function rectOverlap(a, b) {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
+// The HUD's hudBg0.gif in the editor's game_ui set has G's face painted into
+// its top-left corner (x 0-45, y 0-40); the stock game_ui.png's hudBg0.gif is
+// the same strip without him. A level whose story has a portrait of its own
+// hero (storyData.portrait: { url, frameWidth, frameHeight, frame }) gets that
+// hero there instead: the stock strip, read in place, with the portrait's cell
+// drawn over the corner at 1x. Nothing is stored; if either picture fails to
+// load, G stays.
+var HUD_PORTRAIT_KEY = "hudBgPortrait";
+var HUD_FACE_W = 46, HUD_FACE_H = 41;
+function hudPortraitOf(recipe) {
+    var p = recipe && recipe.storyData && recipe.storyData.portrait;
+    return p && typeof p.url === "string" && /^https:\/\//.test(p.url) ? p : null;
+}
+function loadHudImage(src, cross) {
+    return new Promise(function (resolve, reject) {
+        var img = new Image();
+        if (cross) img.crossOrigin = "anonymous";
+        img.onload = function () { resolve(img); };
+        img.onerror = function () { reject(new Error("could not load " + src)); };
+        img.src = src;
+    });
+}
+function stockHudFrame() {
+    return fetch("assets/game_ui.json").then(function (r) { return r.json(); }).then(function (atlas) {
+        var frames = atlas && atlas.frames;
+        var f = Array.isArray(frames)
+            ? (frames.filter(function (e) { return e.filename === "hudBg0.gif"; })[0] || {}).frame
+            : frames && frames["hudBg0.gif"] && frames["hudBg0.gif"].frame;
+        if (!f) throw new Error("stock game_ui has no hudBg0.gif");
+        return f;
+    });
+}
+
 export class PhaserGameScene extends Phaser.Scene {
     constructor() {
         super({ key: "PhaserGameScene" });
@@ -348,10 +381,57 @@ export class PhaserGameScene extends Phaser.Scene {
     // =================================================================
     // HUD (kept inline — number-display helpers are scene-specific)
     // =================================================================
+    // G's face in the HUD corner gives way to the story's own hero, when the
+    // level names one (see hudPortraitOf above).
+    _applyHudPortrait() {
+        var portrait = hudPortraitOf(this.recipe);
+        if (!portrait) return;
+        var key = HUD_PORTRAIT_KEY + ":" + portrait.url + "#" + (portrait.frame || 0);
+        var self = this;
+        var apply = function () {
+            if (self.hudBg && self.hudBg.active && self.textures.exists(key)) {
+                self.hudBg.setTexture(key);
+            }
+        };
+        if (this.textures.exists(key)) {
+            apply();
+            return;
+        }
+        Promise.all([
+            stockHudFrame(),
+            loadHudImage("assets/img/game_ui.png", false),
+            loadHudImage(portrait.url, true),
+        ]).then(function (got) {
+            if (self.textures.exists(key)) return apply();
+            var cur = self.textures.getFrame("game_ui", "hudBg0.gif");
+            if (!cur) return;
+            var f = got[0], stock = got[1], face = got[2];
+            var w = cur.width, h = cur.height;
+            var canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext("2d");
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(cur.source.image, cur.cutX, cur.cutY, w, h, 0, 0, w, h);
+            ctx.clearRect(0, 0, HUD_FACE_W, HUD_FACE_H);
+            ctx.drawImage(stock, f.x, f.y, HUD_FACE_W, HUD_FACE_H, 0, 0, HUD_FACE_W, HUD_FACE_H);
+            var fw = portrait.frameWidth > 0 ? portrait.frameWidth : face.height;
+            var fh = portrait.frameHeight > 0 ? portrait.frameHeight : face.height;
+            var cols = Math.max(1, Math.floor(face.width / fw));
+            var n = portrait.frame > 0 ? Math.floor(portrait.frame) : 0;
+            ctx.drawImage(face, (n % cols) * fw, Math.floor(n / cols) * fh, fw, fh, -3, 7, fw, fh);
+            self.textures.addCanvas(key, canvas);
+            apply();
+        }).catch(function (err) {
+            console.warn("HUD portrait skipped, G stays:", err && err.message);
+        });
+    }
+
     createHUD() {
         this.hudBg = this.add.sprite(0, 0, "game_ui", "hudBg0.gif");
         this.hudBg.setOrigin(0, 0);
         this.hudBg.setDepth(100);
+        this._applyHudPortrait();
 
         this.hpBar = this.add.sprite(49, 7, "game_ui", "hpBar.gif");
         this.hpBar.setOrigin(0, 0);
