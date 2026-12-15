@@ -2,6 +2,8 @@ import { RESOURCE_PATHS, GAME_DIMENSIONS } from "../constants.js";
 import { gameState } from "../gameState.js";
 import { globals } from "../globals.js";
 import { clampStageId } from "./stages.js";
+import { isPlaying2019 } from "./shareLinks.js";
+import { paintGoldLettering } from "./uiLettering.js";
 
 var EDITOR_PLAY_RECIPE_KEY = "__editorPhaserRecipe__";
 var EDITOR_PLAY_STAGE_KEY = "__editorPhaserStageId__";
@@ -893,6 +895,11 @@ export class BootScene extends Phaser.Scene {
     }
 
     _finishBoot() {
+        // Card lettering in the Evil Invaders gold (uiLettering.js), before
+        // any scene draws it. The 2019 game keeps its stock orange.
+        if (!isPlaying2019()) {
+            paintGoldLettering(this);
+        }
         var editorPlay = readEditorPlayRequest();
         var recipe = editorPlay && editorPlay.recipe ? editorPlay.recipe : this.cache.json.get("recipe");
         if (recipe) {
