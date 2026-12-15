@@ -580,6 +580,13 @@ export class BootScene extends Phaser.Scene {
     create() {
         var self = this;
 
+        // Card lettering in the Evil Invaders gold (uiLettering.js), before
+        // any scene draws it, whichever way the boot goes on from here. The
+        // 2019 game keeps its stock orange.
+        if (!isPlaying2019()) {
+            paintGoldLettering(this);
+        }
+
         // Editor play requests use localStorage recipe, skip Firebase
         var editorPlay = readEditorPlayRequest();
         if (editorPlay) {
@@ -895,11 +902,6 @@ export class BootScene extends Phaser.Scene {
     }
 
     _finishBoot() {
-        // Card lettering in the Evil Invaders gold (uiLettering.js), before
-        // any scene draws it. The 2019 game keeps its stock orange.
-        if (!isPlaying2019()) {
-            paintGoldLettering(this);
-        }
         var editorPlay = readEditorPlayRequest();
         var recipe = editorPlay && editorPlay.recipe ? editorPlay.recipe : this.cache.json.get("recipe");
         if (recipe) {
