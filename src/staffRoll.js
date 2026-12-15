@@ -11,11 +11,34 @@ export var STAFF_ROLL = [
     [".: ART :.", "AGENT DOM POM, AGENT PRESLAR"],
     [".: GAME TESTING :.", "SEAMUS MCNAMARA"],
     [".: MAKER TESTING :.", "AGENT BASS, AGENT SMITH"],
-    [".: PLAN :.", "JC BUSTILLOS"],
+    [".: MARKETING :.", "JC BUSTILLOS"],
     [".: PROGRAM :.", "CODEMONKEY.GAMES"],
-    [".: SOUND :.", "2-D, MYDIFFERENTBEATS"],
+    [".: SOUND :.", "2-D, MYDIFFERENTBEATS, JERREN"],
     [".: STORY :.", "BRANDON, AGENT BENAQUISTA"],
+    [".: SPECIAL THANKS :.", "AGENT ALBER"],
 ];
+
+// A credit can carry a link (https only), as the 2019 roll's names did: the
+// stock link button sits under that name and opens it. The same links as
+// shmupX's SHMUPX_STAFF people.
+export var STAFF_LINKS = { JERREN: "https://linktr.ee/kerndeuce" };
+export var STAFF_LINK_FRAME = "staffrollLinkBtn.gif";
+export var STAFF_LINK_SCALE = 0.6;
+// The button's top, measured from the role line (the names end at 22).
+export var STAFF_LINK_TOP = 24;
+
+// The linked names in one names line, each with the text before it on that
+// line, so a renderer can measure where the name sits.
+export function staffLinksIn(names) {
+    var all = String(names).split(", ");
+    var out = [];
+    for (var i = 0; i < all.length; i++) {
+        var url = STAFF_LINKS[all[i]];
+        if (!url || !/^https:\/\//.test(url)) continue;
+        out.push({ name: all[i], url: url, before: i ? all.slice(0, i).join(", ") + ", " : "" });
+    }
+    return out;
+}
 
 // athenaFont is pixel-exact at 8 px (one em = one 8 px cell), so both rows
 // sit at that size with a 1 px drop shadow rather than an outline, which

@@ -1,7 +1,7 @@
 import { GAME_DIMENSIONS } from "../constants.js";
 import { gameState } from "../gameState.js";
 import { isPlaying2019 } from "./shareLinks.js";
-import { STAFF_ROLL, STAFF_FONT, STAFF_ROLE_COLOR, STAFF_NAME_COLOR, STAFF_NAME_OFFSET, STAFF_ROW_HEIGHT } from "../staffRoll.js";
+import { STAFF_ROLL, STAFF_FONT, STAFF_ROLE_COLOR, STAFF_NAME_COLOR, STAFF_NAME_OFFSET, STAFF_ROW_HEIGHT, STAFF_LINK_FRAME, STAFF_LINK_SCALE, STAFF_LINK_TOP, staffLinksIn } from "../staffRoll.js";
 
 function openExternalUrl(url) {
     if (!url) {
@@ -35,13 +35,15 @@ export function dezaStaffCredits(recipe) {
 }
 
 // Sets STAFF_ROLL as role / name pairs centred down the screen from y, into
-// container (a Phaser Container). Returns the Text objects.
+// container (a Phaser Container). Returns the Text objects; its relayout()
+// puts each link button back under its name once the font is in.
 export function addStaffRollText(scene, container, y) {
     var shadow = { offsetX: 1, offsetY: 1, color: "#000000", blur: 0, stroke: false, fill: true };
     var roleStyle = { fontSize: "8px", fontFamily: STAFF_FONT, fill: STAFF_ROLE_COLOR, align: "center", shadow: shadow, resolution: 1 };
     var nameStyle = { fontSize: "8px", fontFamily: STAFF_FONT, fill: STAFF_NAME_COLOR, align: "center", shadow: shadow, resolution: 1 };
     var cx = GAME_DIMENSIONS.CENTER_X;
     var lines = [];
+    var placers = [];
     for (var i = 0; i < STAFF_ROLL.length; i++) {
         var role = scene.add.text(cx, y, STAFF_ROLL[i][0], roleStyle);
         role.setOrigin(0.5, 0);
@@ -50,9 +52,41 @@ export function addStaffRollText(scene, container, y) {
         name.setOrigin(0.5, 0);
         container.add(name);
         lines.push(role, name);
+        addStaffLinks(scene, container, name, nameStyle, y + STAFF_LINK_TOP, lines, placers);
         y += STAFF_ROW_HEIGHT;
     }
+    lines.relayout = function () {
+        placers.forEach(function (place) { place(); });
+    };
     return lines;
+}
+
+// A link button under each linked name on one names line. The name's place
+// is measured with hidden copies of the text before it and of the name, so
+// it is right in whatever font the line is set in.
+function addStaffLinks(scene, container, line, style, top, lines, placers) {
+    var ui = scene.textures.get("game_ui");
+    if (!ui || !ui.has || !ui.has(STAFF_LINK_FRAME)) return;
+    staffLinksIn(line.text).forEach(function (link) {
+        var before = scene.add.text(0, 0, link.before, style).setVisible(false);
+        var name = scene.add.text(0, 0, link.name, style).setVisible(false);
+        container.add([before, name]);
+        lines.push(before, name);
+        var button = scene.add.sprite(0, top, "game_ui", STAFF_LINK_FRAME);
+        button.setOrigin(0.5, 0);
+        button.setScale(STAFF_LINK_SCALE);
+        button.setInteractive({ useHandCursor: true });
+        button.on("pointerup", function () {
+            openExternalUrl(link.url);
+        });
+        container.add(button);
+        var place = function () {
+            var left = line.x - line.width / 2;
+            button.x = Math.round(left + (link.before ? before.width : 0) + name.width / 2);
+        };
+        place();
+        placers.push(place);
+    });
 }
 
 export class StaffRollPanel extends Phaser.GameObjects.Container {
@@ -153,6 +187,7 @@ export class StaffRollPanel extends Phaser.GameObjects.Container {
             document.fonts.ready.then(() => {
                 if (!this.active || !this.staffLines) return;
                 this.staffLines.forEach(function (t) { if (t.updateText) t.updateText(); });
+                if (this.staffLines.relayout) this.staffLines.relayout();
             });
         }
     }

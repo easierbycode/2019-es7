@@ -399,7 +399,16 @@ export class PhaserEndingScene extends Phaser.Scene {
                 this.staffRollContainer.add(namePanel);
             } catch (e) {}
         } else {
-            addStaffRollText(this, this.staffRollContainer, 100);
+            var staffLines = addStaffRollText(this, this.staffRollContainer, 100);
+            // A link button sits under its name; set it again once
+            // athenaFont is in, in case the names were measured in Arial.
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(function () {
+                    if (!self.staffRollContainer) return;
+                    staffLines.forEach(function (t) { if (t.updateText) t.updateText(); });
+                    staffLines.relayout();
+                });
+            }
         }
 
         var closeText = this.add.text(GCX, GH - 30, "TAP TO CLOSE", {

@@ -3,7 +3,7 @@ import { GAME_DIMENSIONS } from "../constants.js";
 import { StaffrollCloseButton } from "./StaffrollCloseButton.js";
 import { ExternalLinkButton } from "./ExternalLinkButton.js";
 import { isPlaying2019 } from "../phaser/shareLinks.js";
-import { STAFF_ROLL, STAFF_FONT, STAFF_ROLE_COLOR, STAFF_NAME_COLOR, STAFF_NAME_OFFSET, STAFF_ROW_HEIGHT } from "../staffRoll.js";
+import { STAFF_ROLL, STAFF_FONT, STAFF_ROLE_COLOR, STAFF_NAME_COLOR, STAFF_NAME_OFFSET, STAFF_ROW_HEIGHT, STAFF_LINK_FRAME, STAFF_LINK_SCALE, STAFF_LINK_TOP, staffLinksIn } from "../staffRoll.js";
 
 export class StaffrollPanel extends BaseCast {
     constructor() {
@@ -75,11 +75,45 @@ export class StaffrollPanel extends BaseCast {
     addStaffRollText() {
         var cx = GAME_DIMENSIONS.CENTER_X - 15;
         var y = 18;
+        var placers = [];
         for (var i = 0; i < STAFF_ROLL.length; i++) {
             this.addStaffLine(STAFF_ROLL[i][0], STAFF_ROLE_COLOR, cx, y);
-            this.addStaffLine(STAFF_ROLL[i][1], STAFF_NAME_COLOR, cx, y + STAFF_NAME_OFFSET);
+            var line = this.addStaffLine(STAFF_ROLL[i][1], STAFF_NAME_COLOR, cx, y + STAFF_NAME_OFFSET);
+            this.addStaffLinks(line, y + STAFF_LINK_TOP, placers);
             y += STAFF_ROW_HEIGHT;
         }
+        // Set the buttons again once athenaFont is in, in case the names
+        // were measured in Arial.
+        if (placers.length && typeof document !== "undefined" && document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(function () {
+                placers.forEach(function (place) { place(); });
+            });
+        }
+    }
+
+    // A link button under each linked name on one names line, placed by
+    // measuring the text before the name and the name in the line's style.
+    addStaffLinks(line, top, placers) {
+        var links = staffLinksIn(line.text);
+        if (!links.length || !PIXI.utils.TextureCache[STAFF_LINK_FRAME]) return;
+        links.forEach((link) => {
+            var button = new ExternalLinkButton(STAFF_LINK_FRAME, link.url);
+            button.anchor.set(0.5, 0);
+            button.scale.set(STAFF_LINK_SCALE);
+            button.y = top;
+            this.panel.addChild(button);
+            var place = function () {
+                var before = link.before ? new PIXI.Text(link.before, line.style) : null;
+                var name = new PIXI.Text(link.name, line.style);
+                line.dirty = true;
+                var left = line.x - line.width / 2;
+                button.x = Math.round(left + (before ? before.width : 0) + name.width / 2);
+                if (before) before.destroy(true);
+                name.destroy(true);
+            };
+            place();
+            placers.push(place);
+        });
     }
 
     addStaffLine(text, color, x, y) {
