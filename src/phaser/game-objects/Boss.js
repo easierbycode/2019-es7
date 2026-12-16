@@ -7,6 +7,7 @@ import { gameState } from "../../gameState.js";
 import { triggerHaptic } from "../../haptics.js";
 import { assetStageId } from "../stages.js";
 import { createShadow, updateShadowPosition } from "./Shadow.js";
+import { armBossReflection, syncBossReflection, fadeBossReflection } from "./BossReflection.js";
 import { showBossExplosion, showHitImpact } from "../effects/Explosions.js";
 import { initDezaBoss, startDezaBoss, clearDezaBoss } from "../dezaemon-runtime.js";
 import {
@@ -148,6 +149,10 @@ export function bossAdd(scene) {
         if (scene.bossShadow) scene.bossShadow.setVisible(false);
     }
 
+    // A Dezaemon import keeps its traced drop-shadow pass; every other boss
+    // rides in over the shimmer reflection (BossReflection.js).
+    if (!dezaArmed) armBossReflection(scene, scene.bossSprite, scene.bossShadow);
+
     var bossNames = ["bison", "barlog", "sagat", "vega", "fang"];
     var voiceKey = "boss_" + (bossNames[assetStageId(stageId)] || "bison") + "_voice_add";
     scene.playSound(voiceKey, 0.7);
@@ -178,6 +183,7 @@ export function bossAdd(scene) {
         ease: "Quint.easeOut",
         onComplete: function () {
             scene.bossEntering = false;
+            fadeBossReflection(scene);
             scene.bossTimerCountDown = 99;
             scene.bossTimerFrameCnt = 0;
 
@@ -680,6 +686,7 @@ export function syncBossVisuals(scene) {
     if (scene.bossShadow && scene.bossShadow.active) {
         updateShadowPosition(scene.bossShadow, scene.bossSprite);
     }
+    syncBossReflection(scene);
 
     // Danger balloon position sync
     var balloon = scene.bossSprite.dangerBalloon;
