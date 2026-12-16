@@ -1,4 +1,4 @@
-// src/phaser/PhaserGame.js  ← corrected & ready for Phaser 4.0.0-rc.7
+// src/phaser/PhaserGame.js  ← corrected & ready for Phaser 4.3.0
 
 import { GAME_DIMENSIONS } from "../constants.js";
 import { syncRuntimeFlagsFromLocation } from "../gameState.js";
