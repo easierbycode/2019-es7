@@ -15,7 +15,7 @@ export var STAFF_ROLL = [
     [".: PROGRAM :.", "CODEMONKEY.GAMES"],
     [".: SOUND :.", "2-D, MYDIFFERENTBEATS, JERREN"],
     [".: STORY :.", "BRANDON, AGENT BENAQUISTA"],
-    [".: SPECIAL THANKS :.", "AGENT ALBER"],
+    [".: SPECIAL THANKS :.", "AGENT ALBER, AGENT HAZEY"],
 ];
 
 // A credit can carry a link (https only), as the 2019 roll's names did: the
