@@ -64,8 +64,8 @@ module.exports = function (context) {
         "plugins", "cordova-plugin-sprite-share");
     const extName = "SpriteShareExtension";
     const extDir = path.join(platformRoot, extName);
-    const bundleId = "com.easierbycode.psyop2028.sprite-share";
-    const appGroupId = "group.com.easierbycode.psyop2028";
+    const bundleId = "com.easierbycode.game2028.sprite-share";
+    const appGroupId = "group.com.easierbycode.game2028";
 
     // ── 1. Create extension directory and copy files ──
 
